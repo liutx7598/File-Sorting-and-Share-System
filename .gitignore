@@ -1,0 +1,12 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+backend/uploads/
+backend/models/
+.run/
+*.log
+.env
+backend/.env
+frontend/.env

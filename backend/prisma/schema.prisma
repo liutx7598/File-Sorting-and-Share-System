@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  username     String        @unique
+  passwordHash String        @map("password_hash")
+  realName     String        @map("real_name")
+  departmentId Int?          @map("department_id")
+  roleId       Int?          @map("role_id")
+  avatarUrl    String?       @map("avatar_url")
+  status       String        @default("ACTIVE")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  department   Department?   @relation(fields: [departmentId], references: [id])
+  role         Role?         @relation(fields: [roleId], references: [id])
+  albums       Album[]
+  photos       Photo[]
+  shares       Share[]
+  downloadLogs DownloadLog[]
+  searchLogs   SearchLog[]
+
+  @@map("users")
+}
+
+model Role {
+  id          Int    @id @default(autoincrement())
+  roleName    String @map("role_name")
+  roleCode    String @unique @map("role_code")
+  description String?
+  users       User[]
+
+  @@map("roles")
+}
+
+model Department {
+  id             Int          @id @default(autoincrement())
+  departmentName String       @map("department_name")
+  parentId       Int?         @map("parent_id")
+  parent         Department?  @relation("DepartmentTree", fields: [parentId], references: [id])
+  children       Department[] @relation("DepartmentTree")
+  users          User[]
+  albums         Album[]
+  persons        Person[]
+
+  @@map("departments")
+}
+
+model Album {
+  id           Int         @id @default(autoincrement())
+  name         String
+  eventType    String?     @map("event_type")
+  description  String?
+  eventDate    DateTime    @map("event_date")
+  location     String?
+  departmentId Int?        @map("department_id")
+  coverPhotoId Int?        @map("cover_photo_id")
+  visibility   String      @default("INTERNAL")
+  createdBy    Int?        @map("created_by")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  department   Department? @relation(fields: [departmentId], references: [id])
+  creator      User?       @relation(fields: [createdBy], references: [id])
+  photos       Photo[]
+
+  @@map("albums")
+}
+
+model Photo {
+  id           Int       @id @default(autoincrement())
+  albumId      Int?      @map("album_id")
+  fileName     String    @map("file_name")
+  fileUrl      String    @map("file_url")
+  thumbnailUrl String?   @map("thumbnail_url")
+  fileSize     Int       @default(0) @map("file_size")
+  width        Int?
+  height       Int?
+  shotTime     DateTime? @map("shot_time")
+  uploadedBy   Int?      @map("uploaded_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  album        Album?    @relation(fields: [albumId], references: [id])
+  uploader     User?     @relation(fields: [uploadedBy], references: [id])
+  faces        PhotoFace[]
+  photoTags    PhotoTag[]
+
+  @@map("photos")
+}
+
+model Person {
+  id           Int                @id @default(autoincrement())
+  name         String
+  employeeNo   String             @unique @map("employee_no")
+  departmentId Int?               @map("department_id")
+  title        String?
+  avatarUrl    String?            @map("avatar_url")
+  status       String             @default("ACTIVE")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  department   Department?        @relation(fields: [departmentId], references: [id])
+  faceSamples  PersonFaceSample[]
+  photoFaces   PhotoFace[]
+
+  @@map("persons")
+}
+
+model PersonFaceSample {
+  id            Int      @id @default(autoincrement())
+  personId      Int      @map("person_id")
+  photoUrl      String   @map("photo_url")
+  featureVector Json?    @map("feature_vector")
+  createdAt     DateTime @default(now()) @map("created_at")
+  person        Person   @relation(fields: [personId], references: [id])
+
+  @@map("person_face_samples")
+}
+
+model PhotoFace {
+  id             Int      @id @default(autoincrement())
+  photoId         Int      @map("photo_id")
+  faceBox         Json     @map("face_box")
+  featureVector   Json?    @map("feature_vector")
+  matchedPersonId Int?     @map("matched_person_id")
+  similarityScore Float?   @map("similarity_score")
+  confirmStatus   String   @default("PENDING") @map("confirm_status")
+  createdAt       DateTime @default(now()) @map("created_at")
+  photo           Photo    @relation(fields: [photoId], references: [id])
+  matchedPerson   Person?  @relation(fields: [matchedPersonId], references: [id])
+
+  @@map("photo_faces")
+}
+
+model Tag {
+  id        Int        @id @default(autoincrement())
+  tagName   String     @map("tag_name")
+  tagType   String     @map("tag_type")
+  photoTags PhotoTag[]
+
+  @@map("tags")
+}
+
+model PhotoTag {
+  id      Int   @id @default(autoincrement())
+  photoId Int   @map("photo_id")
+  tagId   Int   @map("tag_id")
+  photo   Photo @relation(fields: [photoId], references: [id])
+  tag     Tag   @relation(fields: [tagId], references: [id])
+
+  @@map("photo_tags")
+}
+
+model Share {
+  id        Int       @id @default(autoincrement())
+  createdBy Int       @map("created_by")
+  shareType String    @map("share_type")
+  targetId  Int       @map("target_id")
+  shareLink String    @map("share_link")
+  expiredAt DateTime? @map("expired_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  creator   User      @relation(fields: [createdBy], references: [id])
+
+  @@map("shares")
+}
+
+model DownloadLog {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  photoId      Int?     @map("photo_id")
+  albumId      Int?     @map("album_id")
+  downloadType String   @map("download_type")
+  createdAt    DateTime @default(now()) @map("created_at")
+  user         User     @relation(fields: [userId], references: [id])
+
+  @@map("download_logs")
+}
+
+model SearchLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  rawQuery    String   @map("raw_query")
+  parsedQuery Json?    @map("parsed_query")
+  resultCount Int      @default(0) @map("result_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@map("search_logs")
+}
